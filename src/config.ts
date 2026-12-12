@@ -76,6 +76,8 @@ export type Settings = {
   budget: number
   // Safety cap for the strong lane, which runs until the swarm finishes.
   strongBudget?: number
+  // A hosted server asks for an access code before any paid request.
+  accessRequired?: boolean
 }
 // Short display name: drop the vendor prefix and a trailing release date.
 export const modelLabel = (id: string) =>

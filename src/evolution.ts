@@ -156,6 +156,17 @@ export type Handle = {
   vote: (ids: string[]) => void
   done: Promise<void>
 }
+// A hosted copy asks once per browser session for the code that unlocks
+// paid runs. Rehearsal never needs it.
+const accessKey = 'gaf-access-code'
+function accessCode() {
+  const saved = sessionStorage.getItem(accessKey)
+  if (saved) return saved
+  const typed = window.prompt('Access code for live runs (they spend real API credit):')?.trim()
+  if (typed) sessionStorage.setItem(accessKey, typed)
+  return typed || ''
+}
+
 export function startExperiment(
   c: Creature,
   settings: Settings,
@@ -172,7 +183,8 @@ export function startExperiment(
     voteResolve: ((ids: string[]) => void) | undefined
   let strongWork: Promise<unknown> | undefined,
     votePending = false,
-    swarmRacing = false
+    swarmRacing = false,
+    access: Record<string, string> = {}
   const uncertain = { strong: 0, swarm: 0 }
   // Consecutive provider failures per team. Each one waits longer before the
   // next request; four in a row means the provider or proxy is down.
@@ -242,7 +254,7 @@ export function startExperiment(
       try {
         const res = await fetch('/api/generate', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-run-id': runId },
+          headers: { 'Content-Type': 'application/json', 'x-run-id': runId, ...access },
           body: JSON.stringify({
             team,
             ...(model ? { model } : {}),
@@ -470,13 +482,25 @@ export function startExperiment(
   const done = (async () => {
     try {
       if (!rehearsal) {
+        if (settings.accessRequired) {
+          const code = accessCode()
+          if (!code) throw Error('Access code needed for live runs')
+          access = { 'x-access-code': code }
+        }
         const res = await fetch('/api/runs', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...access },
           body: '{}',
           signal: abort.signal,
         })
-        if (!res.ok) throw Error('Could not start run')
+        if (res.status === 401) {
+          sessionStorage.removeItem(accessKey)
+          throw Error('Wrong access code')
+        }
+        if (!res.ok) {
+          const reason = await res.json().catch(() => null)
+          throw Error(reason?.error || 'Could not start run')
+        }
         runId = (await res.json()).id
       }
       swarmRacing = alive('swarm')

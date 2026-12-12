@@ -75,3 +75,9 @@ npm run build
 ```
 
 The tests use artificial provider responses and exercise usage accounting, spending limits, controller isolation and three-pose physics without making paid requests.
+
+## Deploy to Vercel
+
+`vercel.json` and `api/index.mjs` run the same server on Vercel: the Vite build is served statically and `/api/*` goes to one serverless function. A hosted copy **refuses live runs until you set `ACCESS_CODE`**, then asks visitors for that code once per browser session before anything paid starts. Rehearsal stays free and open.
+
+In the Vercel project's **Settings → Environment Variables**, add the same values as your local `.env` plus `ACCESS_CODE` (a passphrase you give to judges), then redeploy. Keys stay on Vercel's servers; the browser only ever sees model names, prices and readiness. Budgets are kept per run in each serverless instance, so treat `RUN_BUDGET_USD` as a per-run guide rather than a hard account limit, and set a spending limit in each provider's console too.
